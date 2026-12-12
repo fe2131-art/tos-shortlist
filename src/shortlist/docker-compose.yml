@@ -1,0 +1,199 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Shortlist 1.17.0 by Steven
+    # Adams (stevezau) builds
+    # private recommendation rows
+    # (Picked for You, Because you
+    # watched, seasonal picks and
+    # more) for every user of your
+    # Plex server, from each
+    # person's own watch history,
+    # and places them on that
+    # person's Plex Home screen,
+    # hidden from everyone else.
+    # Packaged unmodified from the
+    # upstream author's Docker Hub
+    # image
+    # stevezzau/shortlist:1.17.0,
+    # version-pinned for amd64 and
+    # arm64 (verified from the
+    # Docker Hub API), not latest.
+    # One container with embedded
+    # SQLite; no external database.
+    #
+    # REQUIREMENTS - read before
+    # installing: Shortlist is
+    # useless on its own. It needs
+    # Plex Media Server 1.43.2.10687
+    # or newer with Plex Pass on the
+    # admin account, plus a free
+    # TMDB API key, both entered in
+    # the setup wizard. Unconnected,
+    # it still boots and serves the
+    # wizard (verified live: / and
+    # /api/system/health return 200
+    # with nothing configured), but
+    # setup cannot be completed and
+    # no rows are built until Plex
+    # and TMDB are connected.
+    #
+    # Authentication, verified live
+    # and in source: there is no
+    # Shortlist password and no
+    # default account or fixed
+    # default credential. You sign
+    # in with Login with Plex (a PIN
+    # approved at plex.tv/link) and
+    # only the Plex server owner can
+    # use the app; settings and user
+    # endpoints return 401
+    # unauthenticated. On a fresh
+    # install the setup wizard is
+    # open until a server is linked,
+    # and whoever links their server
+    # becomes the owner, so complete
+    # setup immediately after
+    # installing. Session and
+    # encryption secrets are random-
+    # generated on first start into
+    # the app data folder with 0600
+    # permissions; no secret is
+    # packaged here. This package
+    # serves plain HTTP, so keep the
+    # port on your trusted LAN only
+    # and never publish it directly
+    # to the internet: no port
+    # forwarding, no public reverse
+    # proxy, no tunnel.
+    #
+    # Data: everything (SQLite
+    # database, generated secrets,
+    # logs, backups) lives in the
+    # single /config mount inside
+    # the TOS app data folder below.
+    # Deleting the app data folder
+    # deletes all Shortlist data;
+    # keep it and any backup
+    # private, because it holds your
+    # Plex token and API keys.
+    # Shortlist only changes Plex
+    # collections it created
+    # (labelled shortlist_*) and
+    # saves the original share
+    # filters so uninstall can
+    # restore them.
+    #
+    # Third-party API disclosure:
+    # sign-in contacts plex.tv (PIN
+    # creation and polling; no
+    # password reaches Shortlist),
+    # and the app talks to the Plex
+    # Media Server you connect
+    # (library, watch history and
+    # per-user collections) and to
+    # TMDB (api.themoviedb.org) with
+    # your TMDB API key for
+    # metadata. It also checks
+    # GitHub (api.github.com) for
+    # newer Shortlist releases.
+    # Optional integrations stay off
+    # until you configure them: AI
+    # providers (Claude, GPT,
+    # Gemini, Ollama, LM Studio) and
+    # web search, Radarr, Sonarr,
+    # Overseerr and Jellyseerr
+    # requests, Trakt and MDBList,
+    # Tautulli, and assistant (MCP)
+    # access, which is off while
+    # SHORTLIST_MCP_URL is unset and
+    # is not set here. No telemetry
+    # or analytics, and nothing is
+    # sent to the developers.
+    #
+    # Licence: MIT (upstream LICENSE
+    # bundled verbatim as upstream-
+    # LICENSE.txt); Shortlist is
+    # developed by Steven Adams
+    # (stevezau) and its
+    # contributors. Plex and TMDB
+    # are trademarks of their
+    # respective owners; this
+    # package is not affiliated with
+    # Plex or TMDB.
+    image: stevezzau/shortlist:1.17.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # Single persistent mount: the
+    # upstream /config directory
+    # (SQLite database, random-
+    # generated secrets, logs)
+    # inside the TOS app data
+    # folder. No other volume, no
+    # Docker socket, no media
+    # folders.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/config:/config
+    # Web interface and setup
+    # wizard: http://<NAS>:18684/
+    # (port 5959 inside the
+    # container). No other port is
+    # published. Plain HTTP on your
+    # trusted LAN only; never
+    # publish it directly to the
+    # internet (see the warning
+    # above).
+    ports:
+      - "18684:5959"
+    # Environment, verified against
+    # the 1.17.0 source and a live
+    # container: PUID/PGID are the
+    # upstream entrypoint's
+    # ownership settings
+    # (1000:1000). No Plex token,
+    # TMDB key or any other secret
+    # is set here; those are entered
+    # in the setup wizard and stored
+    # in /config. The optional
+    # SHORTLIST_MCP_URL assistant
+    # access stays unset and
+    # therefore off.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+      - PUID=1000
+      - PGID=1000
+    # user 0:0 is deliberate and
+    # required by the upstream image
+    # design: its entrypoint must
+    # start as root to create the
+    # shortlist user, chown /config
+    # to PUID/PGID 1000:1000, and
+    # then drops privileges with
+    # gosu; the Shortlist server
+    # itself runs as uid/gid 1000,
+    # never as root.
+    user: "0:0"
+    # Healthcheck probes the
+    # upstream /api/system/health
+    # endpoint with the curl already
+    # in the image (the same probe
+    # as the Dockerfile HEALTHCHECK,
+    # which the OCI image config
+    # does not carry), verified live
+    # to return HTTP 200 with
+    # {chr(123)}status: ok{chr(125)}
+    # even before Plex or TMDB are
+    # connected.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5959/api/system/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18684
+    protocol: http
