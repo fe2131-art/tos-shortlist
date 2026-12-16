@@ -86,10 +86,13 @@ services:
     # restore them.
     #
     # Third-party API disclosure:
-    # sign-in contacts plex.tv (PIN
-    # creation and polling; no
-    # password reaches Shortlist),
-    # and the app talks to the Plex
+    # plex.tv is contacted for
+    # sign-in (PIN creation and
+    # polling; no password reaches
+    # Shortlist) and, after setup,
+    # for the Plex Home roster and
+    # per-user share-filter sync;
+    # the app talks to the Plex
     # Media Server you connect
     # (library, watch history and
     # per-user collections) and to
@@ -164,17 +167,13 @@ services:
       - no_proxy=127.0.0.1,localhost
       - PUID=1000
       - PGID=1000
-    # user 0:0 is deliberate and
-    # required by the upstream image
-    # design: its entrypoint must
-    # start as root to create the
-    # shortlist user, chown /config
-    # to PUID/PGID 1000:1000, and
-    # then drops privileges with
-    # gosu; the Shortlist server
-    # itself runs as uid/gid 1000,
-    # never as root.
-    user: "0:0"
+    # Non-root: the container runs as uid/gid 1000. The
+    # upstream entrypoint only creates the shortlist user,
+    # chowns /config and drops with gosu when started as
+    # root; started as 1000 it runs the server directly
+    # (upstream entrypoint verified). No privileged mode,
+    # host networking, extra capabilities or docker socket.
+    user: "1000:1000"
     # Healthcheck probes the
     # upstream /api/system/health
     # endpoint with the curl already
